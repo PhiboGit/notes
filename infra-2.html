@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baseline Architecture: AC Product Infrastructure</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        h1, h2, h3 { color: #2c3e50; border-bottom: 1px solid #eee; padding-bottom: 10px;}
+        .container {
+            background-color: #ffffff;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .mermaid-container {
+            display: flex;
+            justify-content: center;
+            margin: 30px 0;
+            padding: 20px;
+            background-color: #fdfdfd;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+            vertical-align: top;
+        }
+        th { background-color: #f2f2f2; font-weight: bold; width: 25%;}
+        .highlight { color: #e74c3c; font-weight: bold; }
+        .success { color: #27ae60; font-weight: bold; }
+    </style>
+    <!-- Load Mermaid.js for diagram rendering -->
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    </script>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Architecture Baseline: "AC" Product Infrastructure</h1>
+        <p>This document serves as the comprehensive, standalone baseline source of truth for the current on-premises infrastructure of the "AC" product, gathered prior to system redesign.</p>
+
+        <h2>1. System Architecture Diagram</h2>
+        <div class="mermaid-container">
+            <pre class="mermaid">
+                flowchart TD
+                    %% External Clients
+                    WebUser[External Web Browser]
+                    SwingUser[Java Swing Client w/ Embedded Browser]
+
+                    %% DNS and Edge Proxy
+                    subgraph EdgeLayer [Edge Layer]
+                        DNS[DNS: webapps.business.com] --> EdgeProxy{Primary Proxy Apache/Nginx}
+                        EdgeProxy -.->|Fast DNS Switch| BackupProxy{Standby Proxy}
+                    end
+
+                    WebUser -->|HTTPS REST| DNS
+                    
+                    %% Context Proxies (Aggregate Zones)
+                    subgraph ContextProxies [Path Segment Proxies]
+                        ProxyZoneA[Proxy Context /client-a-prod]
+                        ProxyZoneB[Proxy Context /shared-zone]
+                    end
+
+                    EdgeProxy --> ProxyZoneA
+                    EdgeProxy --> ProxyZoneB
+
+                    %% Control Center for Swing
+                    subgraph DiscoveryLayer [Internal Control Center Layer]
+                        CCA[Control Center Zone A]
+                        CCB[Control Center Shared Zones]
+                    end
+
+                    SwingUser -->|1. Auth & Request Node| CCA
+                    CCA -.->|2. Assigns specific AC Node| SwingUser
+                    SwingUser ==>|3. Connects directly to Node| AC15_2
+
+                    %% Cluster 15 (e.g., Big Client)
+                    subgraph Cluster15 [Physical Compute Cluster 15]
+                        direction TB
+                        AC15_1[AC Server 15.1: REST Target SPOF]
+                        AC15_2[AC Server 15.2: Serving Swing]
+                        AC15_3[AC Server 15.3: Serving Swing]
+                        DB15[(MariaDB 15)]
+                        
+                        AC15_1 --> DB15
+                        AC15_2 --> DB15
+                        AC15_3 --> DB15
+                        
+                        %% UDP Broadcasts
+                        AC15_1 -.->|UDP Config Broadcast| CCA
+                        AC15_2 -.->|UDP Config Broadcast| CCA
+                        AC15_3 -.->|UDP Config Broadcast| CCA
+                    end
+
+                    %% Proxy routing to Hardcoded Node
+                    ProxyZoneA ==>|Hardcoded REST Route| AC15_1
+
+                    %% Styling
+                    classDef proxy fill:#f9f,stroke:#333,stroke-width:2px;
+                    class EdgeProxy,BackupProxy,ProxyZoneA,ProxyZoneB proxy;
+                    classDef acServer fill:#bbf,stroke:#333,stroke-width:1px;
+                    class AC15_1,AC15_2,AC15_3 acServer;
+                    classDef control fill:#9f9,stroke:#333,stroke-width:2px;
+                    class CCA,CCB control;
+                    classDef spof fill:#ff9999,stroke:#f00,stroke-width:3px,color:#000;
+                    class AC15_1 spof;
+            </pre>
+        </div>
+
+        <h2>2. Core Infrastructure & Deployment</h2>
+        <table>
+            <tr>
+                <th>Hosting Environment</th>
+                <td>100% On-Premises. Physical bare-metal servers. No Public Cloud (AWS/Azure), No Docker, No Kubernetes.</td>
+            </tr>
+            <tr>
+                <th>Application ("AC")</th>
+                <td>Monolithic Java JAR deployment. Contains an internal embedded Jetty server exposing HTTP ports for REST APIs.</td>
+            </tr>
+            <tr>
+                <th>Data Layer</th>
+                <td>~50 independent physical MariaDB (MySQL) databases. One standalone database per Compute Cluster. Backups are performed physically.</td>
+            </tr>
+            <tr>
+                <th>Compute Clusters</th>
+                <td>Multiple AC server instances (e.g., 3 instances) sit in front of a single database to balance physical RAM and CPU load. Currently, there are max ~50 distinct clusters.</td>
+            </tr>
+        </table>
+
+        <h2>3. Tenancy & Conflict Management</h2>
+        <table>
+            <tr>
+                <th>Scale</th>
+                <td>~5,000 individual tenants distributed across the ~50 clusters. Tenant sizes range from 1-2 users up to 100+ users.</td>
+            </tr>
+            <tr>
+                <th>Database Overlap (The Problem)</th>
+                <td>Tenant identification is inherently conflicted at the database level. Major clients use an empty string <code>""</code> as their mandant (tenant ID). Additionally, some clients use the exact same mandant ID for both their "Test" and "Prod" clusters.</td>
+            </tr>
+            <tr>
+                <th>Resolution via Routing</th>
+                <td>Because of DB-level ID conflicts, routing is forced to use URL Path Segments. The edge proxy separates these "conflict zones" (e.g., placing 15 shared clusters holding ~4500 unique tenants on one path, and giving a big client's prod DB its own isolated path).</td>
+            </tr>
+        </table>
+
+        <h2>4. Network, Edge, and Auth</h2>
+        <table>
+            <tr>
+                <th>Domain & Failover</th>
+                <td>A single public domain: <code>webapps.business.com</code>. High availability at the edge is handled by a DNS fast-switch to a redundant standby IP.</td>
+            </tr>
+            <tr>
+                <th>Proxy Layers</th>
+                <td>Traffic hits an edge proxy (Apache or Nginx), which then routes to underlying proxy configurations based on the URL context path. Adding a new path requires manual configuration file edits.</td>
+            </tr>
+            <tr>
+                <th>Authentication Types</th>
+                <td>Tenant + User + Password, and OpenID Connect (OIDC). Sessions are handled via session cookies for browsers, or Bearer tokens.</td>
+            </tr>
+            <tr>
+                <th>Stateful Sessions</th>
+                <td>Authentication is strictly stateful and tied to the physical AC server that processed the login.</td>
+            </tr>
+        </table>
+
+        <h2>5. The Load Balancing Dichotomy</h2>
+        <table>
+            <tr>
+                <th>Java Swing Clients (<span class="success">Load Balanced</span>)</th>
+                <td>
+                    Users access via a Swing client (which includes an embedded browser). Swing utilizes an internal "Control Center". <br><br>
+                    <strong>Mechanism:</strong> Every AC Server broadcasts its availability/config via UDP internally. The Control Center listens, aggregates compute clusters, and knows which cluster a specific tenant belongs to. When a Swing client connects, the Control Center intelligently directs them to an available AC Server (e.g., Server 15.2 or 15.3), achieving true load balancing.
+                </td>
+            </tr>
+            <tr>
+                <th>External REST / Web Browsers (<span class="highlight">Single Point of Failure</span>)</th>
+                <td>
+                    Users accessing via external browsers hit the edge proxy. <br><br>
+                    <strong>Mechanism:</strong> Because REST routing relies on manual path segments, and auth is stateful to a single node, the Proxy is hardcoded to send ALL REST traffic for a path to <strong>one specific AC server</strong> in a cluster. If AC Server 15.1 goes down, REST access for Cluster 15 fails entirely, even though servers 15.2 and 15.3 are healthy and serving Swing users.
+                </td>
+            </tr>
+        </table>
+    </div>
+
+</body>
+</html>

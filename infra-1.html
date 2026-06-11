@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AC Current Infrastructure Baseline</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --ink: #17202a;
+      --muted: #5e6b78;
+      --line: #7b8794;
+      --edge: #385898;
+      --ac: #2f6f73;
+      --db: #7a4d20;
+      --warn: #b75d10;
+      --soft-blue: #e9f1ff;
+      --soft-green: #e8f5f1;
+      --soft-amber: #fff4e0;
+      --soft-red: #fdeceb;
+      --soft-gray: #eef2f5;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 15px;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0 0 10px;
+    }
+
+    ul, ol {
+      margin: 8px 0 0 20px;
+      padding: 0;
+    }
+
+    li {
+      margin: 5px 0;
+    }
+
+    code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #eef1f4;
+      color: #111827;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.94em;
+    }
+
+    .subtitle {
+      max-width: 980px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid #d8dee6;
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .span-12 { grid-column: span 12; }
+    .span-8 { grid-column: span 8; }
+    .span-6 { grid-column: span 6; }
+    .span-4 { grid-column: span 4; }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .tag {
+      border: 1px solid #cfd7df;
+      border-radius: 999px;
+      background: #fff;
+      color: #344054;
+      padding: 5px 10px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .fact {
+      min-height: 92px;
+      border: 1px solid #d8dee6;
+      border-radius: 8px;
+      background: #fbfcfd;
+      padding: 12px;
+    }
+
+    .fact strong {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 13px;
+    }
+
+    .fact span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .note {
+      border-left: 4px solid var(--warn);
+      background: var(--soft-amber);
+      padding: 12px 14px;
+      border-radius: 6px;
+      color: #4c3415;
+    }
+
+    .diagram-wrap {
+      overflow-x: auto;
+      border: 1px solid #d8dee6;
+      border-radius: 8px;
+      background: #fcfdff;
+    }
+
+    svg {
+      display: block;
+      min-width: 1180px;
+      width: 100%;
+      height: auto;
+    }
+
+    .svg-title {
+      font: 700 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      fill: #111827;
+    }
+
+    .svg-label {
+      font: 600 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      fill: #182230;
+    }
+
+    .svg-small {
+      font: 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      fill: #475467;
+    }
+
+    .svg-tiny {
+      font: 11px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      fill: #5e6b78;
+    }
+
+    .box {
+      stroke-width: 1.4;
+      rx: 8;
+      ry: 8;
+    }
+
+    .client-box { fill: #ffffff; stroke: #98a2b3; }
+    .edge-box { fill: var(--soft-blue); stroke: var(--edge); }
+    .route-box { fill: #f8fbff; stroke: #7a9ee6; }
+    .cluster-box { fill: #ffffff; stroke: #98a2b3; stroke-width: 1.5; }
+    .ac-box { fill: var(--soft-green); stroke: var(--ac); }
+    .target-ac { fill: #d8f1e9; stroke: #12605f; stroke-width: 2.2; }
+    .db-box { fill: #fff1dc; stroke: var(--db); }
+    .risk-box { fill: var(--soft-red); stroke: #b42318; }
+    .unknown-box { fill: var(--soft-gray); stroke: #697586; stroke-dasharray: 5 4; }
+
+    .flow {
+      fill: none;
+      stroke: var(--line);
+      stroke-width: 1.6;
+      marker-end: url(#arrow);
+    }
+
+    .flow-strong {
+      fill: none;
+      stroke: #385898;
+      stroke-width: 2.2;
+      marker-end: url(#arrowBlue);
+    }
+
+    .flow-db {
+      fill: none;
+      stroke: var(--db);
+      stroke-width: 1.8;
+      marker-end: url(#arrowBrown);
+    }
+
+    .flow-dashed {
+      fill: none;
+      stroke: #697586;
+      stroke-width: 1.5;
+      stroke-dasharray: 6 5;
+      marker-end: url(#arrowGray);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 16px;
+      height: 10px;
+      border-radius: 2px;
+      border: 1px solid #98a2b3;
+      display: inline-block;
+    }
+
+    .questions {
+      columns: 2 420px;
+      column-gap: 36px;
+    }
+
+    .questions h3 {
+      break-after: avoid;
+      margin-top: 0;
+    }
+
+    .questions ol {
+      break-inside: avoid;
+      margin-bottom: 18px;
+    }
+
+    .priority {
+      border-left: 4px solid #385898;
+      padding-left: 12px;
+      margin: 14px 0 0;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        padding: 18px;
+      }
+
+      .span-8, .span-6, .span-4 {
+        grid-column: span 12;
+      }
+
+      .facts {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AC Current Infrastructure Baseline</h1>
+    <p class="subtitle">
+      This document captures the current state described so far. It is intentionally descriptive, not a proposed solution.
+      The goal is to validate how the platform works today before deciding what should change.
+    </p>
+    <div class="tag-row" aria-label="Current architecture tags">
+      <span class="tag">In-house physical servers</span>
+      <span class="tag">No cloud</span>
+      <span class="tag">No Docker</span>
+      <span class="tag">No Kubernetes</span>
+      <span class="tag">Java JAR deployment</span>
+      <span class="tag">Embedded Jetty REST</span>
+      <span class="tag">Stateful auth</span>
+      <span class="tag">Path-based edge routing</span>
+      <span class="tag">Swing ControlCenter balancing</span>
+      <span class="tag">MariaDB / MySQL</span>
+    </div>
+  </header>
+
+  <section class="grid">
+    <article class="panel span-12">
+      <h2>Known Facts</h2>
+      <div class="facts">
+        <div class="fact">
+          <strong>Product</strong>
+          <span>The software product is called <code>AC</code>. It is deployed as a Java application JAR.</span>
+        </div>
+        <div class="fact">
+          <strong>Access Channels</strong>
+          <span>Users access AC through a Java Swing client with embedded browser behavior, through their own browser, and through external REST access.</span>
+        </div>
+        <div class="fact">
+          <strong>Server Runtime</strong>
+          <span>Each AC server starts an internal Jetty HTTP endpoint for REST and also handles authentication.</span>
+        </div>
+        <div class="fact">
+          <strong>Tenancy</strong>
+          <span>One AC server can serve many tenants, but each tenant is bound to a physical database and therefore to the correct AC cluster.</span>
+        </div>
+        <div class="fact">
+          <strong>Scale</strong>
+          <span>Approximately 5,000 tenants are distributed across not more than about 50 clusters/databases.</span>
+        </div>
+        <div class="fact">
+          <strong>Cluster Shape</strong>
+          <span>A typical cluster can have several AC servers, for example three AC servers, all pointing at the same database.</span>
+        </div>
+        <div class="fact">
+          <strong>Large Tenants</strong>
+          <span>Some large clients have a dedicated cluster. Many smaller tenants share clusters.</span>
+        </div>
+        <div class="fact">
+          <strong>Shared Routing Zones</strong>
+          <span>Some shared URL path segments can route about 4,500 smaller tenants across about 15 smaller clusters because those tenant names are unique enough.</span>
+        </div>
+        <div class="fact">
+          <strong>Swing Balancing</strong>
+          <span>The other AC servers are not simply idle. Swing users can select a specific server or use a ControlCenter that maps tenant plus user to the right cluster and balances across available AC servers.</span>
+        </div>
+        <div class="fact">
+          <strong>Database</strong>
+          <span>The database technology is MariaDB/MySQL. Current assumption: one standalone database per cluster with physical backups.</span>
+        </div>
+        <div class="fact">
+          <strong>Proxy Operations</strong>
+          <span>The edge proxy is assumed to be Apache or Nginx. REST routing is manually configured today.</span>
+        </div>
+        <div class="fact">
+          <strong>Availability Gap</strong>
+          <span>If the hardcoded REST target AC server goes down, the REST path has a serious failure. Swing balancing does not solve that REST failure path.</span>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel span-12">
+      <h2>Current Infrastructure Diagram</h2>
+      <div class="diagram-wrap" role="img" aria-label="Rendered diagram of the current AC infrastructure">
+        <svg viewBox="0 0 1220 930" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L9,3 z" fill="#7b8794"></path>
+            </marker>
+            <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L9,3 z" fill="#385898"></path>
+            </marker>
+            <marker id="arrowBrown" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L9,3 z" fill="#7a4d20"></path>
+            </marker>
+            <marker id="arrowGray" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+              <path d="M0,0 L0,6 L9,3 z" fill="#697586"></path>
+            </marker>
+          </defs>
+
+          <text x="30" y="36" class="svg-title">Current AC access, routing, cluster, and tenant binding model</text>
+          <text x="30" y="58" class="svg-small">Observed baseline: one public REST domain, path-segment routing, multiple AC clusters, stateful authentication on a physical AC server.</text>
+
+          <rect x="30" y="92" width="220" height="120" class="box client-box"></rect>
+          <text x="50" y="122" class="svg-label">External users</text>
+          <text x="50" y="150" class="svg-small">- User browser</text>
+          <text x="50" y="172" class="svg-small">- Java Swing client</text>
+          <text x="50" y="194" class="svg-small">- Embedded browser in Swing</text>
+
+          <rect x="30" y="250" width="220" height="100" class="box client-box"></rect>
+          <text x="50" y="280" class="svg-label">Client-side behavior</text>
+          <text x="50" y="308" class="svg-small">REST calls use one public host</text>
+          <text x="50" y="330" class="svg-small">Swing can use ControlCenter</text>
+
+          <rect x="30" y="388" width="220" height="130" class="box edge-box"></rect>
+          <text x="50" y="420" class="svg-label">ControlCenter</text>
+          <text x="50" y="448" class="svg-small">Used by Swing access</text>
+          <text x="50" y="472" class="svg-small">Knows tenant + user mapping</text>
+          <text x="50" y="496" class="svg-small">Balances inside compute group</text>
+
+          <rect x="330" y="130" width="230" height="130" class="box edge-box"></rect>
+          <text x="355" y="162" class="svg-label">Edge proxy</text>
+          <text x="355" y="190" class="svg-small">Public domain:</text>
+          <text x="355" y="212" class="svg-small">webapps.business.com</text>
+          <text x="355" y="238" class="svg-small">Apache/Nginx assumed</text>
+
+          <rect x="330" y="305" width="230" height="205" class="box route-box"></rect>
+          <text x="355" y="337" class="svg-label">Routing map</text>
+          <text x="355" y="365" class="svg-small">Path segment resolves conflict zone</text>
+          <text x="355" y="389" class="svg-small">REST config is manual today</text>
+          <text x="355" y="415" class="svg-small">Examples:</text>
+          <text x="370" y="441" class="svg-small">/client-prod -> Cluster A</text>
+          <text x="370" y="465" class="svg-small">/client-test -> Cluster B</text>
+          <text x="370" y="489" class="svg-small">/shared-zone -> Shared clusters</text>
+
+          <path d="M250 152 C282 152, 294 170, 330 180" class="flow-strong"></path>
+          <text x="265" y="142" class="svg-tiny">HTTPS / REST</text>
+          <path d="M140 350 L140 388" class="flow"></path>
+          <path d="M445 260 L445 305" class="flow"></path>
+
+          <rect x="630" y="92" width="520" height="190" class="box cluster-box"></rect>
+          <text x="654" y="122" class="svg-label">Dedicated large-client production cluster</text>
+          <text x="654" y="145" class="svg-small">Tenant may use empty mandant <tspan font-family="monospace">""</tspan>; cluster identity must come from routing context.</text>
+
+          <rect x="660" y="168" width="130" height="70" class="box target-ac"></rect>
+          <text x="682" y="195" class="svg-label">AC server 1</text>
+          <text x="681" y="217" class="svg-small">REST target</text>
+
+          <rect x="822" y="168" width="130" height="70" class="box ac-box"></rect>
+          <text x="844" y="195" class="svg-label">AC server 2</text>
+          <text x="842" y="217" class="svg-small">same DB</text>
+
+          <rect x="984" y="168" width="130" height="70" class="box ac-box"></rect>
+          <text x="1006" y="195" class="svg-label">AC server 3</text>
+          <text x="1004" y="217" class="svg-small">same DB</text>
+
+          <rect x="805" y="246" width="165" height="50" class="box db-box"></rect>
+          <text x="839" y="277" class="svg-label">Database A</text>
+
+          <path d="M445 397 C520 397, 548 202, 660 202" class="flow-strong"></path>
+          <text x="505" y="253" class="svg-tiny">hardcoded REST target today</text>
+          <path d="M725 238 L840 246" class="flow-db"></path>
+          <path d="M887 238 L887 246" class="flow-db"></path>
+          <path d="M1049 238 L935 246" class="flow-db"></path>
+          <path d="M250 430 C420 320, 520 226, 660 202" class="flow-dashed"></path>
+          <path d="M250 454 C450 370, 635 220, 822 202" class="flow-dashed"></path>
+          <path d="M250 478 C475 410, 745 260, 984 202" class="flow-dashed"></path>
+
+          <rect x="630" y="330" width="520" height="210" class="box cluster-box"></rect>
+          <text x="654" y="360" class="svg-label">Shared tenant cluster group</text>
+          <text x="654" y="383" class="svg-small">Represents many small tenants. Some path zones can safely share routing because tenant names are unique there.</text>
+
+          <rect x="660" y="410" width="130" height="70" class="box target-ac"></rect>
+          <text x="682" y="437" class="svg-label">AC server 1</text>
+          <text x="681" y="459" class="svg-small">REST target</text>
+
+          <rect x="822" y="410" width="130" height="70" class="box ac-box"></rect>
+          <text x="844" y="437" class="svg-label">AC server 2</text>
+          <text x="842" y="459" class="svg-small">same DB</text>
+
+          <rect x="984" y="410" width="130" height="70" class="box unknown-box"></rect>
+          <text x="1007" y="437" class="svg-label">AC server N</text>
+          <text x="1007" y="459" class="svg-small">cluster-specific</text>
+
+          <rect x="806" y="498" width="165" height="50" class="box db-box"></rect>
+          <text x="838" y="529" class="svg-label">Database X</text>
+
+          <path d="M560 450 L660 445" class="flow-strong"></path>
+          <text x="570" y="438" class="svg-tiny">/shared-zone</text>
+          <path d="M725 480 L840 498" class="flow-db"></path>
+          <path d="M887 480 L887 498" class="flow-db"></path>
+          <path d="M1049 480 L935 498" class="flow-db"></path>
+          <path d="M250 496 C425 492, 525 450, 660 445" class="flow-dashed"></path>
+          <path d="M250 510 C455 535, 642 480, 822 445" class="flow-dashed"></path>
+
+          <rect x="630" y="590" width="520" height="205" class="box cluster-box"></rect>
+          <text x="654" y="620" class="svg-label">Test or second environment cluster</text>
+          <text x="654" y="643" class="svg-small">Can have same tenant or empty mandant as production, so path segment disambiguates the environment.</text>
+
+          <rect x="660" y="670" width="130" height="70" class="box target-ac"></rect>
+          <text x="682" y="697" class="svg-label">AC server 1</text>
+          <text x="681" y="719" class="svg-small">REST target</text>
+
+          <rect x="822" y="670" width="130" height="70" class="box ac-box"></rect>
+          <text x="844" y="697" class="svg-label">AC server 2</text>
+          <text x="842" y="719" class="svg-small">same DB</text>
+
+          <rect x="806" y="758" width="165" height="50" class="box db-box"></rect>
+          <text x="831" y="789" class="svg-label">Database Test</text>
+
+          <path d="M445 490 C530 586, 548 705, 660 705" class="flow-strong"></path>
+          <text x="520" y="626" class="svg-tiny">/client-test</text>
+          <path d="M725 740 L840 758" class="flow-db"></path>
+          <path d="M887 740 L887 758" class="flow-db"></path>
+
+          <rect x="30" y="592" width="530" height="210" class="box risk-box"></rect>
+          <text x="55" y="624" class="svg-label">Current limitation being described, not solved here</text>
+          <text x="55" y="654" class="svg-small">Authentication is sticky and stateful to one physical AC server.</text>
+          <text x="55" y="680" class="svg-small">For REST through the edge proxy, each path/cluster currently routes to one hardcoded AC server.</text>
+          <text x="55" y="706" class="svg-small">Other AC servers are used by Swing/ControlCenter balancing, but not currently as load-balanced</text>
+          <text x="55" y="730" class="svg-small">REST targets through the edge proxy.</text>
+          <text x="55" y="756" class="svg-small">If the hardcoded REST target goes down, REST users are in a bad failure state.</text>
+          <text x="55" y="780" class="svg-small">DNS can switch to a redundant proxy IP, but that does not solve AC target failure.</text>
+
+          <rect x="330" y="825" width="230" height="70" class="box unknown-box"></rect>
+          <text x="355" y="853" class="svg-label">UDP server discovery</text>
+          <text x="355" y="876" class="svg-small">AC servers broadcast config internally</text>
+          <path d="M660 238 C555 310, 485 620, 445 825" class="flow-dashed"></path>
+          <path d="M822 480 C650 560, 540 690, 470 825" class="flow-dashed"></path>
+        </svg>
+      </div>
+      <div class="legend">
+        <span><i class="swatch" style="background:#e9f1ff;border-color:#385898"></i>Edge / routing layer</span>
+        <span><i class="swatch" style="background:#d8f1e9;border-color:#12605f"></i>Hardcoded REST target AC server</span>
+        <span><i class="swatch" style="background:#e8f5f1;border-color:#2f6f73"></i>Other AC server in same cluster</span>
+        <span><i class="swatch" style="background:#fff1dc;border-color:#7a4d20"></i>Physical database</span>
+        <span><i class="swatch" style="background:#fdeceb;border-color:#b42318"></i>Known constraint / risk</span>
+      </div>
+    </article>
+
+    <article class="panel span-8">
+      <h2>Captured Model</h2>
+      <h3>Tenant and database binding</h3>
+      <ul>
+        <li>A tenant is bound to a physical database.</li>
+        <li>The correct AC server is the one connected to the database holding that tenant's users and data.</li>
+        <li>One cluster is effectively a database plus one or more AC servers that all point to that database.</li>
+        <li>There are approximately 50 cluster/database units.</li>
+      </ul>
+
+      <h3>Routing identity</h3>
+      <ul>
+        <li>The tenant name alone is not globally reliable for routing.</li>
+        <li>Some major clients use the empty mandant value <code>""</code>.</li>
+        <li>The same mandant can exist in both test and production clusters.</li>
+        <li>URL path segments are used to create routing conflict zones and disambiguate the target cluster.</li>
+      </ul>
+
+      <h3>REST entry point</h3>
+      <ul>
+        <li>There is one REST-facing public domain: <code>webapps.business.com</code>.</li>
+        <li>All external browser/REST traffic hits the edge proxy path for that domain.</li>
+        <li>The edge proxy technology is not yet confirmed, but is assumed to be Apache HTTPD or Nginx.</li>
+        <li>The edge proxy routes based on URL path segment, and REST routing configuration is manually edited today.</li>
+        <li>There is a redundant proxy available, and DNS for <code>webapps.business.com</code> can quickly switch to the new proxy IP.</li>
+        <li>Behind that edge may sit multiple proxies for individual context paths or aggregated compute-cluster groups.</li>
+      </ul>
+
+      <h3>Authentication</h3>
+      <ul>
+        <li>Authentication is currently performed by the AC server.</li>
+        <li>Login can happen through Swing/browser REST using tenant, user, and password, or through OpenID Connect.</li>
+        <li>Browser users receive a session cookie and are authenticated for the specific AC server that issued or owns that session.</li>
+        <li>Supported or observed auth/session mechanisms include basic tenant/user/password login, OpenID Connect, bearer tokens, and cookies.</li>
+        <li>Authentication/session state is sticky to one physical AC server, not merely to the cluster. The exact storage location still needs confirmation.</li>
+        <li>This is why REST traffic for a given route is currently hardcoded to one AC server instead of being load-balanced across all AC servers in the cluster.</li>
+      </ul>
+
+      <h3>Swing and ControlCenter routing</h3>
+      <ul>
+        <li>The additional AC servers in a cluster are used by Swing clients, so they are not idle.</li>
+        <li>Swing users can manually select a known server such as <code>#15.1</code>, <code>#15.2</code>, <code>#15.3</code>, or <code>15.services</code>.</li>
+        <li>Alternatively, the user selects ControlCenter. The ControlCenter knows that a tenant plus user belongs to cluster <code>#15</code> and balances that user across the available AC servers.</li>
+        <li>ControlCenter exists multiple times, each for an aggregate of compute clusters that can be grouped together.</li>
+        <li>AC servers send their configuration through UDP on the internal network, which lets the ControlCenter know the available servers.</li>
+      </ul>
+
+      <h3>Database and traffic</h3>
+      <ul>
+        <li>The database engine is MariaDB/MySQL.</li>
+        <li>Current assumption: each cluster has a single standalone database, with physical backups.</li>
+        <li>Tenant size varies heavily, from tenants with one or two users to larger tenants with about 100 users.</li>
+        <li>Actual proxy request volume and peak concurrent activity are still unknown.</li>
+      </ul>
+    </article>
+
+    <aside class="panel span-4">
+      <h2>Terms Used Here</h2>
+      <p><strong>AC server</strong><br>One running Java JAR instance with embedded Jetty and authentication behavior.</p>
+      <p><strong>Cluster</strong><br>A group of AC servers connected to the same physical database.</p>
+      <p><strong>Tenant / mandant</strong><br>The logical customer or tenant identifier, which is not always unique or populated.</p>
+      <p><strong>Conflict zone</strong><br>A URL path segment namespace that distinguishes otherwise ambiguous tenant or environment identities.</p>
+      <p><strong>REST target</strong><br>The single AC server currently selected behind a path route for REST traffic.</p>
+      <p><strong>ControlCenter</strong><br>A Swing-side selection and balancing service for an aggregate of compute clusters. It maps tenant plus user to the correct cluster and available AC servers.</p>
+    </aside>
+
+    <article class="panel span-12">
+      <h2>Validated Answers So Far</h2>
+      <ul>
+        <li><strong>Other AC servers:</strong> They are used by Swing clients through manual server selection or ControlCenter balancing. The REST edge path still targets one hardcoded AC server per route/cluster.</li>
+        <li><strong>Auth/session:</strong> Login supports tenant/user/password and OpenID Connect. Browser sessions use cookies; bearer and cookie-based session behavior are both present. The exact server-side session storage still needs confirmation.</li>
+        <li><strong>Proxy:</strong> The edge proxy is likely Apache or Nginx. REST routing is maintained manually. There is a redundant proxy IP switch via DNS for <code>webapps.business.com</code>.</li>
+        <li><strong>Database:</strong> MariaDB/MySQL, assumed single standalone database per cluster, with physical backups.</li>
+        <li><strong>Traffic:</strong> Tenants range from very small, one or two users, to larger tenants of about 100 users. Peak request volume is not yet known.</li>
+        <li><strong>Failure mode:</strong> If the hardcoded REST target AC server fails, REST has a serious outage path. Swing redundancy and balancing do not cover this.</li>
+      </ul>
+    </article>
+
+    <article class="panel span-12">
+      <h2>Remaining Questions To Validate Current Infrastructure</h2>
+      <p class="note">
+        The highest-value remaining gaps are exact session storage, AC process state beyond authentication, health checks, and failure handling.
+      </p>
+
+      <div class="questions">
+        <h3>1. Physical and network layout</h3>
+        <ol>
+          <li>How many physical server hosts run AC processes today?</li>
+          <li>Can multiple AC server processes run on the same physical machine, or is it one AC process per host?</li>
+          <li>Are databases on separate physical machines from AC servers?</li>
+          <li>Are clusters isolated by network/VLAN/firewall, or only by application/database configuration?</li>
+          <li>Are test and production clusters physically separated?</li>
+        </ol>
+
+        <h3>2. Edge proxy and routing</h3>
+        <ol>
+          <li>Please confirm the exact edge proxy technology: Nginx, Apache HTTPD, HAProxy, F5, something else?</li>
+          <li>How exactly does DNS failover to the redundant proxy work, and what is the expected switch time?</li>
+          <li>What are the context-path proxies behind the main edge: one per path, one per aggregate compute group, or another structure?</li>
+          <li>How is the path-to-cluster routing configuration stored and deployed?</li>
+          <li>Does the proxy terminate TLS, or is TLS passed through to AC?</li>
+          <li>Does the proxy rewrite paths before forwarding to AC?</li>
+        </ol>
+
+        <h3>3. AC process behavior</h3>
+        <ol>
+          <li>Does each AC server listen on a unique host/port, or do all use the same port on different machines?</li>
+          <li>Is AC fully stateless except for authentication/session state, or are there other in-memory states such as caches, locks, background jobs, or tenant context?</li>
+          <li>Do all AC servers in a cluster run identical code and configuration except for host-specific settings?</li>
+          <li>Do AC servers perform scheduled jobs or background processing, and if yes, is that duplicated across the cluster?</li>
+        </ol>
+
+        <h3>4. Authentication and session state</h3>
+        <ol>
+          <li>What is the exact session cookie name: <code>JSESSIONID</code>, a custom cookie, or something else?</li>
+          <li>Where is authenticated state stored server-side: JVM memory, database, file, distributed cache, or custom store?</li>
+          <li>What happens if the selected REST target AC server restarts while users are logged in?</li>
+          <li>Are sessions tenant-specific, cluster-specific, or only server-specific?</li>
+          <li>Can one browser session access multiple tenants or environments at the same time?</li>
+        </ol>
+
+        <h3>5. Client access paths</h3>
+        <ol>
+          <li>Does the embedded browser in Swing share authentication/session state with the Swing client?</li>
+          <li>Do external REST users use only browser flows, or also machine-to-machine API clients?</li>
+          <li>Is ControlCenter itself accessed through a stable hostname, direct internal address, or some other discovery mechanism?</li>
+          <li>Does UDP server discovery cross network boundaries, or is each ControlCenter limited to one internal network segment?</li>
+        </ol>
+
+        <h3>6. Database and tenant placement</h3>
+        <ol>
+          <li>Please confirm whether each cluster's database is always a single standalone instance, or whether any clusters have replication/failover.</li>
+          <li>Is tenant-to-database mapping stored centrally anywhere?</li>
+          <li>How are tenant moves between clusters handled today?</li>
+          <li>Do shared clusters contain multiple databases, or exactly one database per cluster?</li>
+        </ol>
+
+        <h3>7. Operations and deployment</h3>
+        <ol>
+          <li>How is a new AC JAR deployed to 50 clusters today?</li>
+          <li>Can clusters be upgraded independently?</li>
+          <li>How are config changes rolled out and audited?</li>
+          <li>Is there a standard health check endpoint on AC?</li>
+          <li>What monitoring exists for AC processes, databases, sessions, and proxy routing?</li>
+        </ol>
+
+        <h3>8. Failure modes</h3>
+        <ol>
+          <li>What is the current failure behavior when the hardcoded REST target AC server is down?</li>
+          <li>Can operations manually switch the proxy route to another AC server in the same cluster?</li>
+          <li>How long does such a switch take?</li>
+          <li>Are logged-in users expected to lose sessions during that switch?</li>
+        </ol>
+      </div>
+
+      <div class="priority">
+        <strong>First answers requested:</strong>
+        Please start with the edge proxy technology, how the route map is maintained, and exactly how AC session/authentication state is stored.
+      </div>
+    </article>
+
+    <article class="panel span-12">
+      <h2>Questions For The Next Phase: What Are We Trying To Solve?</h2>
+      <p>
+        These should be answered only after the current-state questions are clear. They define the design target and tradeoffs.
+      </p>
+      <ol>
+        <li>Is the main goal REST load balancing within each AC cluster, high availability, simpler routing, tenant discovery, deployment modernization, or a combination?</li>
+        <li>What is the strongest pain today: overloaded REST target servers, outage risk, manual operations, client confusion, tenant routing errors, or release complexity?</li>
+        <li>Are containers and Kubernetes off the table permanently, or only absent today?</li>
+        <li>What changes are acceptable in the AC application code versus infrastructure only?</li>
+        <li>What downtime constraints apply for major clients and shared clusters?</li>
+        <li>What security constraints exist for authentication, cross-tenant isolation, and public REST exposure?</li>
+      </ol>
+    </article>
+  </section>
+</main>
+</body>
+</html>
